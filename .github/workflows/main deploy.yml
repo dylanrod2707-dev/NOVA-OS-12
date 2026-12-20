@@ -1,0 +1,63 @@
+name: Publicar NOVA OS 12
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Preparar archivos del sitio
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f index.html ]]; then
+            SITE_DIR="."
+          elif [[ -f nova-os-12/index.html ]]; then
+            SITE_DIR="nova-os-12"
+          else
+            echo "No se encontró index.html en la raíz ni en nova-os-12/."
+            echo "Sube el contenido del proyecto o el paquete de un solo archivo."
+            exit 1
+          fi
+
+          mkdir -p dist
+          cp "$SITE_DIR/index.html" dist/index.html
+          for file in styles.css app.js manifest.json .nojekyll; do
+            if [[ -f "$SITE_DIR/$file" ]]; then
+              cp "$SITE_DIR/$file" dist/
+            fi
+          done
+          if [[ -d "$SITE_DIR/assets" ]]; then
+            cp -R "$SITE_DIR/assets" dist/assets
+          fi
+          test -s dist/index.html
+
+      - name: Subir el sitio
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Publicar sitio
+        id: deployment
+        uses: actions/deploy-pages@v4
